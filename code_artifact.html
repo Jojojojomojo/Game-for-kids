@@ -1,0 +1,1493 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Reading Pulse · 课堂阅读互动与参考思路对照墙</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+SC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', 'Noto Sans SC', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #F6F7FB;
+      color: #1E293B;
+    }
+
+    .soft-card {
+      background: #FFFFFF;
+      border: 1px solid #E2E8F0;
+      border-radius: 22px;
+      box-shadow: 0 8px 24px -6px rgba(15, 23, 42, 0.06);
+    }
+
+    @keyframes popIn {
+      0% { opacity: 0; transform: translateY(10px) scale(0.97); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .answer-bubble {
+      animation: popIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @keyframes revealGlow {
+      0% { opacity: 0; transform: translateY(12px); }
+      100% { opacity: 1; transform: translateY(0); }
+    }
+    .reference-reveal {
+      animation: revealGlow 0.35s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="min-h-screen pb-14">
+
+  <!-- 顶部导航栏 -->
+  <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-2xl bg-indigo-600 text-white flex items-center justify-center text-lg font-extrabold shadow-sm">
+          📖
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="font-extrabold text-base sm:text-lg text-slate-900">Reading Pulse · 课堂阅读正文与自主对照墙</h1>
+            <span id="connStatusPill" class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
+              正在接通云端通道...
+            </span>
+          </div>
+          <p class="text-xs text-slate-500 hidden sm:block">大屏展示本周阅读正文 → 学生手机看题作答 → 提交后点一下立刻弹出参考答案对照</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <div id="roleSwitchBar" class="bg-slate-100 p-1 rounded-xl flex items-center gap-1 border border-slate-200">
+          <button id="modeHostBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-indigo-600 shadow-xs transition cursor-pointer">
+            🖥️ 教师大屏端（展示正文）
+          </button>
+          <button id="modeStudentBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition cursor-pointer">
+            📱 学生手机端（看题+秒看答案）
+          </button>
+        </div>
+
+        <button id="downloadGithubHtmlBtn" type="button" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700 shadow-xs transition cursor-pointer">
+          📦 下载 GitHub index.html
+        </button>
+
+        <button id="toggleEditorBtn" type="button" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 transition cursor-pointer">
+          ✏️ 编辑正文与题目
+        </button>
+      </div>
+    </div>
+
+    <!-- 多套阅读题快捷切换栏 -->
+    <div id="packSwitcherBar" class="bg-slate-50/90 border-t border-slate-200/80">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="text-xs font-extrabold text-slate-600 mr-1">📚 课堂题组切换：</span>
+          <div id="packTabsContainer" class="flex flex-wrap items-center gap-1.5"></div>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="quickNewPackPasteBtn" type="button" class="px-3 py-1 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 text-xs font-extrabold transition cursor-pointer">
+            ⚡ 复制粘贴一键新建一套题
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- 提示横幅 -->
+  <div id="toastBanner" class="hidden max-w-4xl mx-auto mt-3 px-4">
+    <div id="toastText" class="rounded-2xl bg-slate-900 text-white text-xs sm:text-sm font-medium px-4 py-2.5 shadow-lg flex items-center justify-between"></div>
+  </div>
+
+  <!-- ==================== 教师备课：编辑阅读正文 & 题目抽屉 ==================== -->
+  <section id="questionEditorPanel" class="hidden max-w-5xl mx-auto px-4 sm:px-6 pt-5">
+    <div class="soft-card p-5 sm:p-6 space-y-4 border-indigo-200 bg-indigo-50/30">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="font-extrabold text-base sm:text-lg text-slate-900">✏️ 当前套题编辑 & ⚡ 一键粘贴整篇生成</h2>
+          <p class="text-xs text-slate-500">可以直接用下方「一键粘贴生成」整块贴入新文章、问题与答案，也可以逐题微调；改完会自动同步给学生手机端。</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="createEmptyPackBtn" type="button" class="px-3 py-1.5 rounded-xl bg-amber-500 text-white text-xs font-bold hover:bg-amber-600 cursor-pointer">
+            + 新建空白套题
+          </button>
+          <button id="deleteCurrentPackBtn" type="button" class="hidden px-3 py-1.5 rounded-xl bg-rose-50 text-rose-600 border border-rose-200 text-xs font-bold hover:bg-rose-100 cursor-pointer">
+            🗑️ 删除当前套题
+          </button>
+          <button id="addQuestionBtn" type="button" class="px-3 py-1.5 rounded-xl bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700 cursor-pointer">
+            + 新增一题
+          </button>
+          <button id="closeEditorBtn" type="button" class="px-3 py-1.5 rounded-xl bg-white border border-slate-300 text-slate-700 text-xs font-bold hover:bg-slate-50 cursor-pointer">
+            完成收起
+          </button>
+        </div>
+      </div>
+
+      <!-- 智能一键粘贴导入区 -->
+      <div id="smartPasteBox" class="rounded-2xl bg-gradient-to-br from-amber-50/90 to-indigo-50/70 border-2 border-amber-300 p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <span class="text-xs sm:text-sm font-extrabold text-slate-900">⚡ 一键复制粘贴生成整套题（支持“混贴在一起”或“分开贴”）</span>
+            <p class="text-[11px] text-slate-600 mt-0.5">直接把 Word / PDF / 网页里的<strong>文章正文、1.2.3...问题列表、参考答案列表</strong>整段复制粘进下面，自动拆分成和第一套完全一样的交互卡片！</p>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button id="smartParseAsNewPackBtn" type="button" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold shadow-xs cursor-pointer">
+              ✨ 自动生成为【新的一套题】
+            </button>
+            <button id="smartParseOverwriteBtn" type="button" class="px-3 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-xs font-bold cursor-pointer">
+              覆盖到当前套题
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div class="space-y-1.5">
+            <label class="block text-[11px] font-extrabold text-slate-700">① 粘贴【文章标题 + 正文】（也可把问题和答案一起全粘在这里）</label>
+            <textarea id="bulkRawPassageInput" rows="5" placeholder="第一行会自动识别为标题（或留空自动取首句），后面粘贴文章段落……&#10;&#10;提示：如果你把正文、Questions 和 Answers 全复制在了一起，只粘这一个框点生成也能自动拆分！" class="w-full rounded-xl border border-amber-200 bg-white p-2.5 text-xs text-slate-800 leading-relaxed focus:outline-none focus:border-indigo-500"></textarea>
+          </div>
+          <div class="space-y-1.5">
+            <label class="block text-[11px] font-extrabold text-slate-700">② 粘贴【问题列表 + 参考答案列表】（支持 1. 2. 3. 或 Q1/A1 格式）</label>
+            <textarea id="bulkRawQAInput" rows="5" placeholder="支持任意常见格式，例如：&#10;1. 问题一内容...&#10;2. 问题二内容...&#10;&#10;Answers / 参考答案：&#10;1. 答案一内容...&#10;2. 答案二内容...&#10;（也支持每题下面紧跟 Answer: 答案）" class="w-full rounded-xl border border-amber-200 bg-white p-2.5 text-xs text-slate-800 leading-relaxed focus:outline-none focus:border-indigo-500"></textarea>
+          </div>
+        </div>
+      </div>
+
+      <div class="rounded-2xl bg-white border border-indigo-200 p-4 space-y-2">
+        <label class="block text-xs font-extrabold text-indigo-700">📄 当前套题大屏展示的阅读正文（标题 + 文章段落，支持分段）</label>
+        <input id="passageTitleInput" type="text" placeholder="阅读文章标题 / 来源..." class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-bold text-slate-900 focus:outline-none focus:border-indigo-500" />
+        <textarea id="passageBodyInput" rows="6" placeholder="把这周要让学生读的文章正文粘贴在这里，大屏会以清晰舒适的阅读排版展示..." class="w-full rounded-xl border border-slate-300 p-3 text-sm text-slate-800 leading-relaxed focus:outline-none focus:border-indigo-500"></textarea>
+      </div>
+
+      <div id="editorList" class="space-y-3"></div>
+    </div>
+  </section>
+
+  <!-- ==================== 视图 A：教师大屏投屏端 ==================== -->
+  <main id="hostView" class="max-w-7xl mx-auto px-4 sm:px-6 pt-6 space-y-6">
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+
+      <!-- 左侧 8 列：大屏阅读正文阅读面板 -->
+      <div class="lg:col-span-8 soft-card p-6 sm:p-8 flex flex-col justify-between space-y-4">
+        <div class="space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+            <div class="flex items-center gap-2">
+              <span class="px-3 py-1 rounded-full bg-indigo-600 text-white text-xs font-extrabold">
+                📄 READING PASSAGE · 课堂共读正文
+              </span>
+              <span id="hostQuestionCountPill" class="text-xs font-semibold text-slate-500">
+                共 6 道配套思考题（学生在手机端自主作答并查看答案）
+              </span>
+            </div>
+
+            <div class="flex items-center gap-1.5">
+              <span class="text-xs text-slate-400">正文字号：</span>
+              <button id="fontDownBtn" type="button" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700 cursor-pointer">A-</button>
+              <button id="fontUpBtn" type="button" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700 cursor-pointer">A+</button>
+            </div>
+          </div>
+
+          <h2 id="hostPassageTitle" class="text-xl sm:text-2xl font-extrabold text-slate-900 leading-snug"></h2>
+
+          <div id="hostPassageBody" class="rounded-2xl bg-slate-50/90 border border-slate-200/80 p-5 sm:p-6 text-base sm:text-lg text-slate-800 leading-relaxed space-y-3 max-h-[420px] overflow-y-auto"></div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 text-xs text-slate-500">
+          <span>💡 学生手机端会自动加载全部题目，提交后点一下即可立即查看该题参考答案</span>
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="toggleHostAnswersBtn" type="button" class="px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-bold cursor-pointer">
+              👁️ 展开题目与参考答案（讲评用）
+            </button>
+            <button id="refreshCloudBtn" type="button" class="px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 font-bold cursor-pointer">
+              🔄 立即拉取手机提交
+            </button>
+            <button id="clearAnswersBtn" type="button" class="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 font-semibold cursor-pointer">
+              清空上墙回答
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 右侧 4 列：学生手机扫码加入卡片 -->
+      <div class="lg:col-span-4 soft-card p-5 sm:p-6 flex flex-col items-center justify-between text-center bg-gradient-to-b from-white to-indigo-50/40">
+        <div class="space-y-1">
+          <span class="inline-block text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-700">
+            SCAN TO ANSWER · 无需下载 App
+          </span>
+          <h3 class="font-extrabold text-base text-slate-900">手机扫码看题作答 & 秒看答案</h3>
+          <p class="text-xs text-slate-500">支持校园网与 4G/5G 手机流量双通道秒传大屏</p>
+        </div>
+
+        <div class="my-3 p-3 bg-white rounded-2xl border-2 border-indigo-100 shadow-xs flex items-center justify-center">
+          <div id="qrcodeContainer" class="w-[156px] h-[156px] flex items-center justify-center"></div>
+        </div>
+
+        <div class="w-full space-y-2">
+          <div class="flex items-center justify-between text-xs bg-white border border-slate-200 rounded-xl px-3 py-2">
+            <span class="text-slate-500">房间号：<strong id="roomCodeDisplay" class="font-mono text-indigo-600">----</strong> · <strong id="cloudHeartBeatBadge" class="text-emerald-600">自动同步中</strong></span>
+            <button id="copyJoinLinkBtn" type="button" class="text-indigo-600 font-bold hover:underline cursor-pointer">
+              复制链接
+            </button>
+          </div>
+          <div class="flex items-center justify-between gap-2">
+            <button id="testCloudPingBtn" type="button" class="w-full py-1.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold cursor-pointer">
+              🧪 测试云端回传通道
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 教师端专属：题目与参考答案讲评对照面板 -->
+    <section id="hostAnswerKeyPanel" class="hidden soft-card p-5 sm:p-6 space-y-4 border-emerald-200 bg-emerald-50/25">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-emerald-100 pb-3">
+        <div class="flex items-center gap-2">
+          <span class="px-3 py-1 rounded-full bg-emerald-600 text-white text-xs font-extrabold">
+            📋 ANSWER KEY · 教师大屏题目与参考答案对照
+          </span>
+          <span class="text-xs text-slate-500">学生答完一起对答案时展开，不用切屏翻文档</span>
+        </div>
+        <button id="hideHostAnswersBtn" type="button" class="px-3 py-1 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-xs font-bold text-slate-600 cursor-pointer">
+          🙈 收起答案面板
+        </button>
+      </div>
+      <div id="hostAnswerKeyGrid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+    </section>
+
+    <!-- 实时学生回答便利贴墙 -->
+    <section class="space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-2">
+          <h3 class="font-extrabold text-lg text-slate-900">💬 学生提交的想法墙</h3>
+          <span id="responseCountBadge" class="px-3 py-0.5 rounded-full bg-indigo-100 text-indigo-700 text-xs font-extrabold">
+            0 条回答
+          </span>
+          <div id="hostFilterTabs" class="flex flex-wrap items-center gap-1 ml-1"></div>
+        </div>
+        <div class="flex items-center gap-2 text-xs text-slate-500">
+          <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+            <input id="blurNamesToggle" type="checkbox" class="rounded accent-indigo-600" />
+            <span>大屏匿名隐藏名字</span>
+          </label>
+        </div>
+      </div>
+
+      <div id="answersWallGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+    </section>
+
+  </main>
+
+  <!-- ==================== 视图 B：学生手机端界面 ==================== -->
+  <main id="studentView" class="hidden max-w-lg mx-auto px-4 pt-5 space-y-4">
+    <div class="soft-card p-4 space-y-3">
+      <div class="flex items-center justify-between">
+        <span class="px-3 py-1 rounded-full bg-indigo-600 text-white text-xs font-extrabold">
+          📱 手机阅读答题卡 · 房间 <span id="stuRoomLabel">----</span>
+        </span>
+        <span id="stuSyncState" class="text-xs font-semibold text-emerald-600">
+          🟢 云端通道已就绪
+        </span>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <label for="stuNameInput" class="text-xs font-bold text-slate-600 shrink-0">昵称：</label>
+        <input id="stuNameInput" type="text" placeholder="可留空匿名，或填名字/组号" class="w-full rounded-xl border border-slate-300 px-3 py-1.5 text-xs sm:text-sm focus:outline-none focus:border-indigo-500" />
+      </div>
+
+      <details class="rounded-xl bg-slate-50 border border-slate-200 px-3.5 py-2.5 text-xs">
+        <summary class="cursor-pointer font-bold text-indigo-700 select-none">
+          📄 抬头看教室大屏正文（点此也可在手机上展开原文）
+        </summary>
+        <div class="mt-2.5 pt-2.5 border-t border-slate-200 space-y-2 text-slate-700 leading-relaxed">
+          <div id="stuCollapsibleTitle" class="font-extrabold text-slate-900"></div>
+          <div id="stuCollapsibleBody" class="space-y-2"></div>
+        </div>
+      </details>
+
+      <div id="stuQuestionTabs" class="flex flex-wrap items-center gap-1.5 pt-1"></div>
+    </div>
+
+    <div class="soft-card p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <span id="stuQBadge" class="px-3 py-1 rounded-full bg-indigo-100 text-indigo-700 text-xs font-extrabold">
+          第 1 / 6 题
+        </span>
+        <div class="flex items-center gap-1.5">
+          <button id="stuPrevQBtn" type="button" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700 cursor-pointer">← 上一题</button>
+          <button id="stuNextQBtn" type="button" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700 cursor-pointer">下一题 →</button>
+        </div>
+      </div>
+
+      <div id="stuExcerptBox" class="hidden rounded-xl bg-amber-50/70 border border-amber-200/80 p-3 text-xs text-amber-900 leading-relaxed"></div>
+
+      <h2 id="stuPromptText" class="text-base sm:text-lg font-extrabold text-slate-900 leading-snug"></h2>
+
+      <div class="space-y-3">
+        <textarea id="stuAnswerInput" rows="4" placeholder="对照大屏正文，打字写下你的回答..." class="w-full rounded-2xl border border-slate-300 p-3.5 text-sm focus:outline-none focus:border-indigo-500 resize-y"></textarea>
+
+        <div class="flex flex-col sm:flex-row gap-2">
+          <button id="stuSubmitAndRevealBtn" type="button" class="flex-1 py-3 px-4 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-sm shadow-sm transition cursor-pointer">
+            🚀 提交回答并查看参考答案
+          </button>
+          <button id="stuDirectRevealBtn" type="button" class="py-3 px-3.5 rounded-2xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-300 font-bold text-xs transition cursor-pointer">
+            💡 直接看参考答案
+          </button>
+        </div>
+      </div>
+
+      <div id="stuReferenceBox" class="hidden reference-reveal rounded-2xl bg-gradient-to-br from-emerald-50 to-teal-50/80 border-2 border-emerald-400 p-4 space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-extrabold text-emerald-800">✨ 参考答案 & 文本线索对照</span>
+          <span class="text-[11px] font-semibold text-emerald-700">看看你抓到了哪些关键点？</span>
+        </div>
+        <div id="stuMySubmittedPreview" class="hidden rounded-xl bg-white/80 border border-emerald-200 p-2.5 text-xs text-slate-600"></div>
+        <div id="stuReferenceText" class="text-sm text-slate-800 leading-relaxed font-medium"></div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    // ==================== 1. 默认本周阅读正文 & 多套题库数据结构 ====================
+    const STORAGE_DATA_KEY = "reading_pulse_passage_pack_v5";
+    const STORAGE_PACKS_KEY = "reading_pulse_all_packs_v6";
+
+    const DEFAULT_PACK = {
+      id: "pack_shenzhen_default",
+      shortLabel: "阅读 1 · 深圳城镇化",
+      passageTitle: "阅读理解 · 深圳的城镇化进程与科技创新（1978–2026）",
+      passageBody: "1978年改革开放以来，中国的城镇化不断加快，深圳就是一个典型例子。作为最早的经济特区之一，深圳从小渔村发展成超级大都市，带动了广东省沿海地区的经济繁荣，并吸引大量人口就业。城市人口日益密集，住房需求随之增加，城市扩张占用了部分田地和可耕地，交通堵塞及公共设施不足等问题也逐渐出现。为纾缓这些压力，政府推出并实施多项措施，限制无序扩张，改善交通和住房，同时推进国企改革，发展服务业，提高生产力，以促进经济增长和社会稳定。\n\n近年来，深圳进一步吸引高科技企业，人工智能和机器人产业发展迅速。2026年，中国持续建设机器人训练场，让人形机器人学习处理家居、零售和工业等真实场景的任务；深圳也积极推动自动驾驶和机器人应用。不过，科技发展仍需兼顾就业、公共服务和城市规划。总的来说，改革开放带来城市化和繁荣，但超级大都市要持续发展，必须在创新、土地利用与居民生活之间取得平衡。",
+      questions: [
+        {
+          id: "q1",
+          excerpt: "",
+          prompt: "1. How did the establishment of special economic zones contribute to the development of Shenzhen and other coastal areas? Refer to economic prosperity, employment opportunities and urbanisation in your answer.",
+          reference: "The establishment of special economic zones helped Shenzhen develop from a small fishing village into a major city. It encouraged economic prosperity in Guangdong Province and other coastal areas by attracting businesses and creating employment opportunities. This also accelerated urbanisation as more people moved to cities for work."
+        },
+        {
+          id: "q2",
+          excerpt: "",
+          prompt: "2. What problems have resulted from the expansion of cities and their increasingly densely populated areas? Refer to arable land, housing, public facilities and traffic congestion in your answer.",
+          reference: "The expansion of cities has increased demand for housing and occupied some arable land. As urban areas become more densely populated, insufficient public facilities and traffic congestion have also become major problems. These issues create pressure on urban planning and residents' daily lives."
+        },
+        {
+          id: "q3",
+          excerpt: "",
+          prompt: "3. What measures has the government launched and implemented to alleviate the pressures caused by rapid urban expansion? How do these measures help to maintain social stability?",
+          reference: "The government has launched and implemented various measures to alleviate the pressures caused by urban expansion. These include restricting uncontrolled expansion, improving transport and housing, and developing public facilities. Such measures help improve residents' living conditions and maintain social stability."
+        },
+        {
+          id: "q4",
+          excerpt: "",
+          prompt: "4. How have the reform of state-owned enterprises and the development of the service industry contributed to China's economic development? Refer to productivity and prosperity in your answer.",
+          reference: "The reform of state-owned enterprises and the development of the service industry have helped improve China's productivity and promote economic growth. By improving the efficiency of businesses and expanding economic activities, these changes have contributed to greater prosperity."
+        },
+        {
+          id: "q5",
+          excerpt: "",
+          prompt: "5. Why has Shenzhen continued to attract high-tech enterprises in recent years? Explain how artificial intelligence and robotics are contributing to the city's development.",
+          reference: "Shenzhen continues to attract high-tech enterprises because of its strong technology sector and support for innovation. Artificial intelligence and robotics are developing rapidly, with robots being trained to carry out tasks in real-life settings such as homes, shops and factories. These technologies also support the development of autonomous driving and other innovative applications."
+        },
+        {
+          id: "q6",
+          excerpt: "",
+          prompt: "6. According to the passage, what challenges must super-cities address in order to achieve sustainable development? Refer to innovation, land use and residents' quality of life in your answer.",
+          reference: "Super-cities must balance technological innovation with effective land use and residents' quality of life. They need to manage urban expansion, provide sufficient housing and public facilities, and address problems such as traffic congestion. This balance is essential for cities to continue developing while maintaining social stability."
+        }
+      ]
+    };
+
+    // 内置可随 HTML 导出打包的套题库（优先读取导出时嵌入的窗口快照，其次 localStorage）
+    const EMBEDDED_PACKS_STORE = null;
+
+    function loadInitialPacksStore() {
+      if (EMBEDDED_PACKS_STORE && Array.isArray(EMBEDDED_PACKS_STORE.packs) && EMBEDDED_PACKS_STORE.packs.length > 0) {
+        return EMBEDDED_PACKS_STORE;
+      }
+      try {
+        const savedV6 = JSON.parse(localStorage.getItem(STORAGE_PACKS_KEY) || "null");
+        if (savedV6 && Array.isArray(savedV6.packs) && savedV6.packs.length > 0) {
+          return savedV6;
+        }
+      } catch (e) {}
+      const legacySingle = JSON.parse(localStorage.getItem(STORAGE_DATA_KEY) || "null") || JSON.parse(JSON.stringify(DEFAULT_PACK));
+      if (!legacySingle.id) legacySingle.id = "pack_shenzhen_default";
+      if (!legacySingle.shortLabel) legacySingle.shortLabel = "阅读 1 · 深圳城镇化";
+      return {
+        activePackId: legacySingle.id,
+        packs: [legacySingle]
+      };
+    }
+
+    let packsStore = loadInitialPacksStore();
+    let packData = packsStore.packs.find(p => p.id === packsStore.activePackId) || packsStore.packs[0];
+
+    function savePacksStore() {
+      packsStore.activePackId = packData.id;
+      const idx = packsStore.packs.findIndex(p => p.id === packData.id);
+      if (idx >= 0) {
+        packsStore.packs[idx] = packData;
+      } else {
+        packsStore.packs.push(packData);
+      }
+      try {
+        localStorage.setItem(STORAGE_PACKS_KEY, JSON.stringify(packsStore));
+        localStorage.setItem(STORAGE_DATA_KEY, JSON.stringify(packData));
+      } catch (e) {}
+    }
+
+    function switchActivePack(packId, syncToStudents = true) {
+      const target = packsStore.packs.find(p => p.id === packId);
+      if (!target) return;
+      packData = target;
+      packsStore.activePackId = target.id;
+      hostFilterQId = "ALL";
+      studentQIndex = 0;
+      studentShuffledOrder = [];
+      savePacksStore();
+      renderPackTabs();
+      renderHostPassage();
+      if (!document.getElementById("questionEditorPanel").classList.contains("hidden")) {
+        renderQuestionEditor();
+      }
+      if (syncToStudents && !isStudentMode) {
+        pushPackToCloud();
+        showToast(`📚 已切换到【${getPackDisplayTabName(packData, packsStore.packs.indexOf(packData))}】，学生端已同步更新！`);
+      }
+    }
+
+    function getPackDisplayTabName(pack, idx) {
+      if (pack.shortLabel && pack.shortLabel.trim()) return pack.shortLabel.trim();
+      const rawTitle = (pack.passageTitle || "").replace(/^阅读理解\s*[·:：]\s*/, "").trim();
+      const short = rawTitle.length > 12 ? rawTitle.slice(0, 12) + "…" : (rawTitle || "新阅读题组");
+      return `阅读 ${idx + 1} · ${short}`;
+    }
+
+    function renderPackTabs() {
+      const container = document.getElementById("packTabsContainer");
+      if (!container) return;
+      container.innerHTML = packsStore.packs.map((p, idx) => {
+        const active = p.id === packData.id;
+        const label = getPackDisplayTabName(p, idx);
+        return `
+          <button type="button" data-pack-id="${p.id}" class="px-3 py-1 rounded-xl text-xs font-extrabold border transition cursor-pointer ${
+            active
+              ? "bg-indigo-600 text-white border-indigo-600 shadow-2xs"
+              : "bg-white text-slate-700 border-slate-200 hover:bg-indigo-50 hover:border-indigo-200"
+          }">
+            ${escapeHtml(label)}
+          </button>
+        `;
+      }).join("");
+
+      container.querySelectorAll("[data-pack-id]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          switchActivePack(btn.dataset.packId, true);
+        });
+      });
+
+      const delBtn = document.getElementById("deleteCurrentPackBtn");
+      if (delBtn) {
+        if (packsStore.packs.length > 1) {
+          delBtn.classList.remove("hidden");
+        } else {
+          delBtn.classList.add("hidden");
+        }
+      }
+    }
+
+    // ==================== 智能复制粘贴解析引擎（文章 + 问题列表 + 答案列表一键转套题） ====================
+    function parseNumberedBlocks(rawText) {
+      const text = String(rawText || "").replace(/\r\n/g, "\n").trim();
+      if (!text) return [];
+      // 匹配如 "1." / "1、" / "1)" / "(1)" / "Q1." / "A1:" 等开头的条目
+      const itemRegex = /(?:^|\n)\s*(?:Q|A|Question|Answer|第)?\s*(\d{1,2})\s*(?:[\.\、\)\]\:：题])\s*/gi;
+      const matches = [];
+      let m;
+      while ((m = itemRegex.exec(text)) !== null) {
+        matches.push({
+          num: Number(m[1]),
+          start: m.index,
+          contentStart: m.index + m[0].length
+        });
+      }
+      if (matches.length === 0) {
+        return text
+          .split(/\n{2,}/)
+          .map(s => s.trim())
+          .filter(Boolean)
+          .map((content, i) => ({ num: i + 1, content }));
+      }
+      const blocks = [];
+      for (let i = 0; i < matches.length; i++) {
+        const end = i + 1 < matches.length ? matches[i + 1].start : text.length;
+        const content = text.slice(matches[i].contentStart, end).trim();
+        if (content) {
+          blocks.push({ num: matches[i].num, content });
+        }
+      }
+      return blocks;
+    }
+
+    function smartBuildPackFromPaste(rawPassageArea, rawQaArea, packIndexNum) {
+      let passageRaw = String(rawPassageArea || "").replace(/\r\n/g, "\n").trim();
+      let qaRaw = String(rawQaArea || "").replace(/\r\n/g, "\n").trim();
+
+      // 如果老师把“文章 + 问题 + 答案”全粘在第一个框里，自动按常见分界线切开
+      if (!qaRaw && passageRaw) {
+        const splitMarker = passageRaw.search(/\n\s*(?:Questions?|Comprehension Questions?|阅读问题|思考题|练习题|1[\.\、\)]\s)/i);
+        if (splitMarker > 30) {
+          qaRaw = passageRaw.slice(splitMarker).trim();
+          passageRaw = passageRaw.slice(0, splitMarker).trim();
+        }
+      }
+
+      // 拆出文章标题与正文
+      const passageLines = passageRaw.split(/\n+/).map(l => l.trim()).filter(Boolean);
+      let title = `阅读理解 · 第 ${packIndexNum} 套`;
+      let body = "";
+      if (passageLines.length === 1) {
+        body = passageLines[0];
+      } else if (passageLines.length > 1) {
+        if (passageLines[0].length <= 65) {
+          title = passageLines[0];
+          body = passageLines.slice(1).join("\n\n");
+        } else {
+          body = passageLines.join("\n\n");
+        }
+      }
+
+      // 拆出问题区与答案区
+      let questionsPart = qaRaw;
+      let answersPart = "";
+      const ansHeaderMatch = qaRaw.match(/\n\s*(?:Reference\s*Answers?|Suggested\s*Answers?|Model\s*Answers?|Answers?|Answer\s*Key|参考答案|答案与解析|答案)\s*[:：]?\s*\n/i);
+      if (ansHeaderMatch && typeof ansHeaderMatch.index === "number") {
+        questionsPart = qaRaw.slice(0, ansHeaderMatch.index).trim();
+        answersPart = qaRaw.slice(ansHeaderMatch.index + ansHeaderMatch[0].length).trim();
+      }
+
+      const qBlocks = parseNumberedBlocks(questionsPart);
+      const aBlocks = parseNumberedBlocks(answersPart);
+      const answerByNum = new Map();
+      aBlocks.forEach((a, idx) => {
+        answerByNum.set(a.num, a.content);
+        if (!answerByNum.has(`idx_${idx}`)) answerByNum.set(`idx_${idx}`, a.content);
+      });
+
+      const finalQuestions = [];
+      if (qBlocks.length > 0) {
+        qBlocks.forEach((qb, idx) => {
+          let promptText = qb.content;
+          let refText = answerByNum.get(qb.num) || answerByNum.get(`idx_${idx}`) || "";
+
+          // 如果每道题内部自带 "Answer: / 参考答案：" 行，也自动拆出来
+          if (!refText) {
+            const inlineAns = promptText.match(/\n\s*(?:Answer|Reference|参考答案|答案)\s*[:：]\s*([\s\S]+)$/i);
+            if (inlineAns) {
+              refText = inlineAns[1].trim();
+              promptText = promptText.slice(0, inlineAns.index).trim();
+            }
+          }
+
+          finalQuestions.push({
+            id: `q_${Date.now()}_${idx}_${Math.random().toString(36).slice(2, 5)}`,
+            excerpt: "",
+            prompt: `${idx + 1}. ${stripLeadingNumber(promptText)}`,
+            reference: refText || "• 请在此补充本题参考答案..."
+          });
+        });
+      } else {
+        finalQuestions.push({
+          id: `q_${Date.now()}_0`,
+          excerpt: "",
+          prompt: "1. 请输入阅读思考问题",
+          reference: "• 请在此输入参考答案..."
+        });
+      }
+
+      const cleanShort = title.replace(/^阅读理解\s*[·:：]\s*/, "").trim();
+      const shortLabel = `阅读 ${packIndexNum} · ${cleanShort.length > 10 ? cleanShort.slice(0, 10) + "…" : cleanShort}`;
+
+      return {
+        id: `pack_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        shortLabel,
+        passageTitle: title,
+        passageBody: body,
+        questions: finalQuestions
+      };
+    }
+
+    let hostFontScale = 1;
+    let hostFilterQId = "ALL";
+    let studentQIndex = 0;
+    let studentShuffledOrder = [];
+    let studentProgressByQ = {};
+    let allSubmissions = [];
+
+    function getStudentOrderedQuestions() {
+      const qs = packData.questions || [];
+      if (qs.length === 0) return [];
+      const currentIds = qs.map(q => q.id);
+      const validExisting = studentShuffledOrder.filter(id => currentIds.includes(id));
+      const missingIds = currentIds.filter(id => !validExisting.includes(id));
+
+      if (validExisting.length === 0 || missingIds.length > 0) {
+        const pool = [...validExisting, ...missingIds];
+        for (let i = pool.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [pool[i], pool[j]] = [pool[j], pool[i]];
+        }
+        studentShuffledOrder = pool;
+      }
+
+      const mapById = new Map(qs.map(q => [q.id, q]));
+      return studentShuffledOrder.map(id => mapById.get(id)).filter(Boolean);
+    }
+
+    function stripLeadingNumber(text) {
+      return String(text || "").replace(/^\s*\d+[\.\、\)\s]+/, "");
+    }
+
+    const CARD_ACCENTS = [
+      "border-l-4 border-l-indigo-500",
+      "border-l-4 border-l-sky-500",
+      "border-l-4 border-l-amber-500",
+      "border-l-4 border-l-emerald-500",
+      "border-l-4 border-l-rose-500"
+    ];
+
+    // ==================== 2. Toast 提示 ====================
+    let toastTimer = null;
+    function showToast(msg) {
+      const banner = document.getElementById("toastBanner");
+      const text = document.getElementById("toastText");
+      if (!banner || !text) return;
+      text.textContent = msg;
+      banner.classList.remove("hidden");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => banner.classList.add("hidden"), 3400);
+    }
+
+    // ==================== 3. 零预检（No-Preflight）多路高可用云端中继 ====================
+    const urlParams = new URLSearchParams(window.location.search);
+    const joinRoomParam = urlParams.get("room");
+    let isStudentMode = Boolean(joinRoomParam);
+    let roomCode = (joinRoomParam || Math.random().toString(36).substring(2, 7)).toUpperCase();
+
+    const hostSlug = (window.location.hostname || "local").replace(/[^a-zA-Z0-9]/g, "").slice(0, 14) || "local";
+    const CLOUD_TOPIC = `rp_g_${hostSlug}_${roomCode}`;
+    const NTFY_BASE = `https://ntfy.sh/${CLOUD_TOPIC}`;
+    // 备用公共 KV 通道（零预检 text/plain），双通道同时发，彻底防单点拦截
+    const KVDB_BUCKET = "https://kvdb.io/A2k8v9P3xLm7QwR4tY6z";
+    const KVDB_KEY_URL = `${KVDB_BUCKET}/${CLOUD_TOPIC}`;
+
+    let studentSyncedCount = 0;
+    let pollIntervalId = null;
+    let lastClearedTimestamp = 0;
+
+    const localBroadcast = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel("reading_pulse_passage_bus") : null;
+    const LOCAL_SYNC_STORAGE_KEY = `reading_pulse_passage_sync_${roomCode}`;
+
+    function updateStudentSyncBadge(stateText, isOk = true) {
+      const stuState = document.getElementById("stuSyncState");
+      if (!stuState) return;
+      const suffix = studentSyncedCount > 0 ? `（已送达大屏 ${studentSyncedCount} 条）` : "";
+      stuState.textContent = `${stateText}${suffix}`;
+      stuState.className = isOk
+        ? "text-xs font-semibold text-emerald-600"
+        : "text-xs font-semibold text-amber-600";
+    }
+
+    function getStudentJoinUrl() {
+      const cleanBase = window.location.href.split("?")[0].split("#")[0];
+      return `${cleanBase}?room=${roomCode}`;
+    }
+
+    function renderQRCode() {
+      const box = document.getElementById("qrcodeContainer");
+      const codeEl = document.getElementById("roomCodeDisplay");
+      const stuRoomEl = document.getElementById("stuRoomLabel");
+      if (codeEl) codeEl.textContent = roomCode;
+      if (stuRoomEl) stuRoomEl.textContent = roomCode;
+      if (!box) return;
+      box.innerHTML = "";
+
+      const joinUrl = getStudentJoinUrl();
+
+      if (typeof QRCode !== "undefined") {
+        new QRCode(box, {
+          text: joinUrl,
+          width: 152,
+          height: 152,
+          colorDark: "#1E293B",
+          colorLight: "#FFFFFF",
+          correctLevel: QRCode.CorrectLevel.M
+        });
+      } else {
+        box.innerHTML = `<div class="text-xs text-slate-500 p-2">房间码：${roomCode}</div>`;
+      }
+    }
+
+    function receiveStudentSubmission(entry) {
+      if (!entry || !entry.id) return;
+      if (entry.createdAt && entry.createdAt < lastClearedTimestamp) return;
+      if (allSubmissions.some(r => r.id === entry.id)) return;
+      allSubmissions.unshift(entry);
+      renderAnswersWall();
+    }
+
+    // 关键修复：使用 text/plain 发起简单 POST 请求，跳过浏览器 OPTIONS 预检，并双通道并发投递
+    async function pushAnswerToCloud(entry, retryAttempt = 0) {
+      const bodyStr = JSON.stringify({ type: "SUBMIT_ANSWER", entry });
+
+      const sendNtfy = fetch(NTFY_BASE, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=UTF-8" },
+        body: bodyStr
+      }).then(r => r.ok).catch(() => false);
+
+      const sendKvFallback = (async () => {
+        try {
+          let existingList = [];
+          const getRes = await fetch(`${KVDB_KEY_URL}?_t=${Date.now()}`, { cache: "no-store" });
+          if (getRes.ok) {
+            const parsed = await getRes.json();
+            if (Array.isArray(parsed)) existingList = parsed;
+          }
+          if (!existingList.some(x => x.id === entry.id)) {
+            existingList.unshift(entry);
+            if (existingList.length > 150) existingList.length = 150;
+          }
+          const putRes = await fetch(KVDB_KEY_URL, {
+            method: "POST",
+            headers: { "Content-Type": "text/plain;charset=UTF-8" },
+            body: JSON.stringify(existingList)
+          });
+          return putRes.ok;
+        } catch (e) {
+          return false;
+        }
+      })();
+
+      const [ok1, ok2] = await Promise.all([sendNtfy, sendKvFallback]);
+
+      if (ok1 || ok2) {
+        studentSyncedCount++;
+        updateStudentSyncBadge("🟢 已送达教师大屏", true);
+        return true;
+      }
+
+      if (retryAttempt < 4) {
+        updateStudentSyncBadge(`🟡 网络波动，重试中 (${retryAttempt + 1}/4)...`, false);
+        setTimeout(() => pushAnswerToCloud(entry, retryAttempt + 1), 2200);
+      } else {
+        updateStudentSyncBadge("⚠️ 当前网络拦截云端，已保存在本机", false);
+      }
+      return false;
+    }
+
+    async function pushPackToCloud() {
+      const payload = { type: "SYNC_PACK", packData, packsStore, ts: Date.now() };
+      if (localBroadcast) {
+        try { localBroadcast.postMessage(payload); } catch (e) {}
+      }
+      try {
+        localStorage.setItem(LOCAL_SYNC_STORAGE_KEY, JSON.stringify({ ts: Date.now(), payload }));
+      } catch (e) {}
+      try {
+        await fetch(NTFY_BASE, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=UTF-8" },
+          body: JSON.stringify(payload)
+        });
+      } catch (e) {}
+    }
+
+    async function fetchCloudMessages(silent = true) {
+      const beforeCount = allSubmissions.length;
+      let latestPack = null;
+
+      // 通道 1：拉取 ntfy.sh 实时流
+      const pollNtfy = (async () => {
+        try {
+          const res = await fetch(`${NTFY_BASE}/json?poll=1&since=6h&_t=${Date.now()}`, { cache: "no-store" });
+          if (!res.ok) return;
+          const rawText = await res.text();
+          if (!rawText.trim()) return;
+
+          rawText.trim().split("\n").forEach(line => {
+            try {
+              const wrapper = JSON.parse(line);
+              if (!wrapper || !wrapper.message) return;
+              const msg = JSON.parse(wrapper.message);
+              if (msg.type === "SUBMIT_ANSWER" && msg.entry) {
+                receiveStudentSubmission(msg.entry);
+              } else if (msg.type === "SYNC_PACK" && msg.packData) {
+                latestPack = msg.packData;
+              }
+            } catch (e) {}
+          });
+        } catch (e) {}
+      })();
+
+      // 通道 2：拉取备用 KV 存储桶
+      const pollKv = (async () => {
+        try {
+          const res = await fetch(`${KVDB_KEY_URL}?_t=${Date.now()}`, { cache: "no-store" });
+          if (!res.ok) return;
+          const list = await res.json();
+          if (Array.isArray(list)) {
+            list.forEach(entry => receiveStudentSubmission(entry));
+          }
+        } catch (e) {}
+      })();
+
+      await Promise.all([pollNtfy, pollKv]);
+
+      const hb = document.getElementById("cloudHeartBeatBadge");
+      if (hb) {
+        const now = new Date();
+        hb.textContent = `已同步 ${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}:${String(now.getSeconds()).padStart(2, "0")}`;
+      }
+
+      if (isStudentMode && latestPack) {
+        const changedPack = packData.id !== latestPack.id;
+        packData = latestPack;
+        if (changedPack) {
+          studentQIndex = 0;
+          studentShuffledOrder = [];
+        }
+        renderStudentView();
+      }
+      if (!silent && !isStudentMode) {
+        const added = allSubmissions.length - beforeCount;
+        showToast(added > 0 ? `✅ 已拉取到 ${added} 条新回答！` : "🔄 云端通道正常，当前已是最新提交列表");
+      }
+    }
+
+    function initRealtimeRoom() {
+      const statusPill = document.getElementById("connStatusPill");
+
+      if (localBroadcast) {
+        localBroadcast.onmessage = (ev) => {
+          const msg = ev.data;
+          if (!msg) return;
+          if (msg.type === "SUBMIT_ANSWER" && !isStudentMode) {
+            receiveStudentSubmission(msg.entry);
+          } else if (msg.type === "SYNC_PACK" && isStudentMode && msg.packData) {
+            packData = msg.packData;
+            renderStudentView();
+          }
+        };
+      }
+
+      window.addEventListener("storage", (ev) => {
+        if (ev.key !== LOCAL_SYNC_STORAGE_KEY || !ev.newValue) return;
+        try {
+          const parsed = JSON.parse(ev.newValue);
+          const msg = parsed && parsed.payload;
+          if (!msg) return;
+          if (msg.type === "SUBMIT_ANSWER" && !isStudentMode) {
+            receiveStudentSubmission(msg.entry);
+          } else if (msg.type === "SYNC_PACK" && isStudentMode && msg.packData) {
+            packData = msg.packData;
+            renderStudentView();
+          }
+        } catch (e) {}
+      });
+
+      if (statusPill) {
+        statusPill.textContent = `🟢 双路云端已开启 (${roomCode})`;
+        statusPill.className = "text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200";
+      }
+
+      fetchCloudMessages(true);
+      clearInterval(pollIntervalId);
+      pollIntervalId = setInterval(() => fetchCloudMessages(true), 2200);
+    }
+
+    // ==================== 4. 教师大屏渲染逻辑 ====================
+    function renderHostPassage() {
+      const titleEl = document.getElementById("hostPassageTitle");
+      const bodyEl = document.getElementById("hostPassageBody");
+      const countPill = document.getElementById("hostQuestionCountPill");
+      if (!titleEl || !bodyEl) return;
+
+      titleEl.textContent = packData.passageTitle || "课堂共读正文";
+      if (countPill) {
+        countPill.textContent = `共 ${packData.questions.length} 道配套思考题（学生在手机端自主作答并查看答案）`;
+      }
+
+      const fontClasses = [
+        "rounded-2xl bg-slate-50/90 border border-slate-200/80 p-5 sm:p-6 text-sm sm:text-base text-slate-800 leading-relaxed space-y-3 max-h-[420px] overflow-y-auto",
+        "rounded-2xl bg-slate-50/90 border border-slate-200/80 p-5 sm:p-6 text-base sm:text-lg text-slate-800 leading-relaxed space-y-3.5 max-h-[440px] overflow-y-auto",
+        "rounded-2xl bg-slate-50/90 border border-slate-200/80 p-6 sm:p-7 text-lg sm:text-xl text-slate-900 leading-relaxed space-y-4 max-h-[480px] overflow-y-auto"
+      ];
+      bodyEl.className = fontClasses[hostFontScale] || fontClasses[1];
+
+      const paragraphs = String(packData.passageBody || "")
+        .split(/\n+/)
+        .map(p => p.trim())
+        .filter(Boolean);
+
+      bodyEl.innerHTML = paragraphs.length > 0
+        ? paragraphs.map(p => `<p>${escapeHtml(p)}</p>`).join("")
+        : `<p class="text-slate-400">点击右上角「✏️ 编辑正文与题目」粘入本周阅读文章正文～</p>`;
+
+      renderHostAnswerKey();
+      renderHostFilterTabs();
+      renderAnswersWall();
+      renderStudentView();
+    }
+
+    function renderHostAnswerKey() {
+      const grid = document.getElementById("hostAnswerKeyGrid");
+      if (!grid) return;
+      grid.innerHTML = (packData.questions || []).map((q, idx) => `
+        <article class="rounded-2xl bg-white border border-emerald-200 p-4 space-y-2.5 shadow-2xs">
+          <div class="flex items-start justify-between gap-2">
+            <span class="px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-700 text-xs font-extrabold shrink-0">第 ${idx + 1} 题</span>
+          </div>
+          <p class="text-xs sm:text-sm font-bold text-slate-900 leading-snug">${escapeHtml(q.prompt || "")}</p>
+          <div class="rounded-xl bg-emerald-50/90 border border-emerald-200 p-3 text-xs sm:text-sm text-emerald-950 leading-relaxed">
+            <span class="font-extrabold text-emerald-800 block mb-1">✅ 参考答案：</span>
+            ${escapeHtml(q.reference || "").replace(/\n/g, "<br/>")}
+          </div>
+        </article>
+      `).join("");
+    }
+
+    function renderHostFilterTabs() {
+      const tabsBox = document.getElementById("hostFilterTabs");
+      if (!tabsBox) return;
+      const items = [{ id: "ALL", label: "全部题目" }, ...packData.questions.map((q, i) => ({ id: q.id, label: `第 ${i + 1} 题` }))];
+      tabsBox.innerHTML = items.map(t => {
+        const active = hostFilterQId === t.id;
+        return `<button type="button" data-filter-q="${t.id}" class="px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${active ? "bg-indigo-600 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}">${t.label}</button>`;
+      }).join("");
+
+      tabsBox.querySelectorAll("[data-filter-q]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          hostFilterQId = btn.dataset.filterQ;
+          renderHostFilterTabs();
+          renderAnswersWall();
+        });
+      });
+    }
+
+    function renderAnswersWall() {
+      const grid = document.getElementById("answersWallGrid");
+      const countBadge = document.getElementById("responseCountBadge");
+      const blurNames = document.getElementById("blurNamesToggle")?.checked;
+      if (!grid) return;
+
+      const currentPackSubmissions = allSubmissions.filter(s => !s.packId || s.packId === packData.id);
+      const filtered = hostFilterQId === "ALL"
+        ? currentPackSubmissions
+        : currentPackSubmissions.filter(s => s.questionId === hostFilterQId);
+
+      countBadge.textContent = `${filtered.length} 条回答`;
+
+      if (filtered.length === 0) {
+        grid.innerHTML = `
+          <div class="col-span-full soft-card p-8 text-center border-dashed border-2 border-slate-200 bg-white/70 space-y-1.5">
+            <div class="text-2xl">📱📖</div>
+            <div class="font-bold text-slate-700 text-sm">等待同学们扫码看正文答题……</div>
+            <p class="text-xs text-slate-400">学生每提交一题都会在 2 秒内自动汇总在这里，同时她们手机上会立刻看到参考答案对照！</p>
+          </div>
+        `;
+        return;
+      }
+
+      grid.innerHTML = filtered.map((item, idx) => {
+        const accent = CARD_ACCENTS[idx % CARD_ACCENTS.length];
+        const displayName = blurNames ? `同学 #${filtered.length - idx}` : (item.name || "匿名同学");
+        const qIdx = packData.questions.findIndex(q => q.id === item.questionId);
+        const qBadgeText = qIdx >= 0 ? `第 ${qIdx + 1} 题` : (item.questionNum || "阅读题");
+        return `
+          <article class="answer-bubble soft-card ${accent} p-4 sm:p-5 flex flex-col justify-between gap-3">
+            <div class="space-y-2">
+              <span class="inline-block text-[11px] font-extrabold px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700">${qBadgeText}</span>
+              <p class="text-sm sm:text-base text-slate-800 leading-relaxed whitespace-pre-line font-medium">${escapeHtml(item.text)}</p>
+            </div>
+            <div class="flex items-center justify-between text-xs text-slate-400 pt-2 border-t border-slate-100">
+              <span class="font-bold text-slate-600">👤 ${escapeHtml(displayName)}</span>
+              <span>${escapeHtml(item.time || "")}</span>
+            </div>
+          </article>
+        `;
+      }).join("");
+    }
+
+    // ==================== 5. 学生手机端逻辑 ====================
+    function renderStudentView() {
+      const qs = getStudentOrderedQuestions();
+      if (qs.length === 0) return;
+      if (studentQIndex >= qs.length) studentQIndex = 0;
+
+      document.getElementById("stuCollapsibleTitle").textContent = packData.passageTitle || "课堂阅读正文";
+      const paras = String(packData.passageBody || "").split(/\n+/).map(p => p.trim()).filter(Boolean);
+      document.getElementById("stuCollapsibleBody").innerHTML = paras.map(p => `<p>${escapeHtml(p)}</p>`).join("");
+
+      const tabsEl = document.getElementById("stuQuestionTabs");
+      tabsEl.innerHTML = qs.map((q, idx) => {
+        const prog = studentProgressByQ[q.id];
+        const isCurrent = idx === studentQIndex;
+        const isDone = prog && prog.revealed;
+        let cls = "px-3 py-1 rounded-xl text-xs font-bold border transition cursor-pointer ";
+        if (isCurrent) {
+          cls += "bg-indigo-600 text-white border-indigo-600 shadow-xs";
+        } else if (isDone) {
+          cls += "bg-emerald-50 text-emerald-700 border-emerald-300";
+        } else {
+          cls += "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100";
+        }
+        return `<button type="button" data-stu-q="${idx}" class="${cls}">第 ${idx + 1} 题 ${isDone ? "✓" : ""}</button>`;
+      }).join("");
+
+      tabsEl.querySelectorAll("[data-stu-q]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          studentQIndex = Number(btn.dataset.stuQ);
+          renderStudentView();
+        });
+      });
+
+      const currentQ = qs[studentQIndex];
+      const prog = studentProgressByQ[currentQ.id] || { submittedText: "", revealed: false };
+
+      document.getElementById("stuQBadge").textContent = `第 ${studentQIndex + 1} / ${qs.length} 题（已随机排序）`;
+
+      const exEl = document.getElementById("stuExcerptBox");
+      if (currentQ.excerpt && currentQ.excerpt.trim()) {
+        exEl.textContent = currentQ.excerpt;
+        exEl.classList.remove("hidden");
+      } else {
+        exEl.classList.add("hidden");
+      }
+
+      document.getElementById("stuPromptText").textContent = `${studentQIndex + 1}. ${stripLeadingNumber(currentQ.prompt)}`;
+
+      const answerInput = document.getElementById("stuAnswerInput");
+      answerInput.value = prog.submittedText || "";
+
+      const refBox = document.getElementById("stuReferenceBox");
+      const refText = document.getElementById("stuReferenceText");
+      const myPrev = document.getElementById("stuMySubmittedPreview");
+
+      if (prog.revealed) {
+        refBox.classList.remove("hidden");
+        refText.innerHTML = escapeHtml(currentQ.reference).replace(/\n/g, "<br/>");
+        if (prog.submittedText) {
+          myPrev.classList.remove("hidden");
+          myPrev.innerHTML = `<strong>你的回答：</strong>${escapeHtml(prog.submittedText)}`;
+        } else {
+          myPrev.classList.add("hidden");
+        }
+      } else {
+        refBox.classList.add("hidden");
+      }
+    }
+
+    function submitCurrentQuestionAndReveal(forceRevealWithoutText = false) {
+      const qs = getStudentOrderedQuestions();
+      const currentQ = qs[studentQIndex];
+      if (!currentQ) return;
+
+      const answerEl = document.getElementById("stuAnswerInput");
+      const nameEl = document.getElementById("stuNameInput");
+      const text = (answerEl.value || "").trim();
+
+      if (!text && !forceRevealWithoutText) {
+        showToast("先打字写下你的回答，再点「提交回答并查看参考答案」哦～");
+        answerEl.focus();
+        return;
+      }
+
+      if (text) {
+        const now = new Date();
+        const timeStr = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+        const origIdx = (packData.questions || []).findIndex(q => q.id === currentQ.id);
+        const entry = {
+          id: `ans_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          packId: packData.id,
+          questionId: currentQ.id,
+          questionNum: origIdx >= 0 ? `第 ${origIdx + 1} 题` : `第 ${studentQIndex + 1} 题`,
+          name: (nameEl.value || "").trim() || "匿名同学",
+          text,
+          time: timeStr,
+          createdAt: Date.now()
+        };
+
+        updateStudentSyncBadge("🟡 正在送往大屏...", false);
+        pushAnswerToCloud(entry);
+
+        if (localBroadcast) {
+          try { localBroadcast.postMessage({ type: "SUBMIT_ANSWER", entry }); } catch (e) {}
+        }
+        try {
+          localStorage.setItem(LOCAL_SYNC_STORAGE_KEY, JSON.stringify({ ts: Date.now(), payload: { type: "SUBMIT_ANSWER", entry } }));
+        } catch (e) {}
+        receiveStudentSubmission(entry);
+      }
+
+      studentProgressByQ[currentQ.id] = {
+        submittedText: text || (studentProgressByQ[currentQ.id]?.submittedText || ""),
+        revealed: true
+      };
+
+      renderStudentView();
+      showToast(text ? "✅ 已提交！下方已为你解锁本题参考答案！" : "💡 已为你展开本题参考答案！");
+    }
+
+    document.getElementById("stuSubmitAndRevealBtn").addEventListener("click", () => submitCurrentQuestionAndReveal(false));
+    document.getElementById("stuDirectRevealBtn").addEventListener("click", () => submitCurrentQuestionAndReveal(true));
+
+    document.getElementById("stuPrevQBtn").addEventListener("click", () => {
+      const len = getStudentOrderedQuestions().length;
+      studentQIndex = (studentQIndex - 1 + len) % len;
+      renderStudentView();
+    });
+
+    document.getElementById("stuNextQBtn").addEventListener("click", () => {
+      const len = getStudentOrderedQuestions().length;
+      studentQIndex = (studentQIndex + 1) % len;
+      renderStudentView();
+    });
+
+    // ==================== 6. 教师备课编辑器 ====================
+    function renderQuestionEditor() {
+      const titleInp = document.getElementById("passageTitleInput");
+      const bodyInp = document.getElementById("passageBodyInput");
+      titleInp.value = packData.passageTitle || "";
+      bodyInp.value = packData.passageBody || "";
+
+      const list = document.getElementById("editorList");
+      list.innerHTML = "";
+      packData.questions.forEach((q, idx) => {
+        const card = document.createElement("div");
+        card.className = "rounded-2xl bg-white border border-slate-200 p-4 space-y-2.5";
+        card.innerHTML = `
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-extrabold text-indigo-600">第 ${idx + 1} 题（学生手机端显示）</span>
+            ${packData.questions.length > 1 ? `<button type="button" data-del-q="${idx}" class="text-xs text-rose-500 hover:underline cursor-pointer">删除此题</button>` : ""}
+          </div>
+          <input type="text" data-field="excerpt" data-idx="${idx}" value="${escapeAttr(q.excerpt || "")}" placeholder="段落线索提示（可选）" class="w-full rounded-xl border border-slate-200 px-3 py-1.5 text-xs text-slate-600 focus:outline-none focus:border-indigo-500" />
+          <input type="text" data-field="prompt" data-idx="${idx}" value="${escapeAttr(q.prompt || "")}" placeholder="输入学生手机端看到的问题..." class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-bold text-slate-900 focus:outline-none focus:border-indigo-500" />
+          <textarea rows="3" data-field="reference" data-idx="${idx}" placeholder="输入学生提交后点击立刻看到的参考答案与解析..." class="w-full rounded-xl border border-emerald-200 bg-emerald-50/30 px-3 py-2 text-xs sm:text-sm text-slate-800 focus:outline-none focus:border-emerald-500">${escapeHtml(q.reference || "")}</textarea>
+        `;
+        list.appendChild(card);
+      });
+
+      list.querySelectorAll("input, textarea").forEach(el => {
+        el.addEventListener("input", () => {
+          const i = Number(el.dataset.idx);
+          const f = el.dataset.field;
+          if (packData.questions[i]) {
+            packData.questions[i][f] = el.value;
+            savePacksStore();
+            renderHostPassage();
+          }
+        });
+      });
+
+      list.querySelectorAll("[data-del-q]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const i = Number(btn.dataset.delQ);
+          packData.questions.splice(i, 1);
+          savePacksStore();
+          renderQuestionEditor();
+          renderHostPassage();
+        });
+      });
+    }
+
+    document.getElementById("passageTitleInput").addEventListener("input", (e) => {
+      packData.passageTitle = e.target.value;
+      const idx = packsStore.packs.findIndex(p => p.id === packData.id);
+      const cleanShort = e.target.value.replace(/^阅读理解\s*[·:：]\s*/, "").trim();
+      packData.shortLabel = `阅读 ${(idx >= 0 ? idx : 0) + 1} · ${cleanShort.length > 10 ? cleanShort.slice(0, 10) + "…" : (cleanShort || "阅读正文")}`;
+      savePacksStore();
+      renderPackTabs();
+      renderHostPassage();
+    });
+
+    document.getElementById("passageBodyInput").addEventListener("input", (e) => {
+      packData.passageBody = e.target.value;
+      savePacksStore();
+      renderHostPassage();
+    });
+
+    // 一键粘贴生成按钮事件 & 多套题新增/删除事件
+    document.getElementById("quickNewPackPasteBtn")?.addEventListener("click", () => {
+      const panel = document.getElementById("questionEditorPanel");
+      panel.classList.remove("hidden");
+      renderQuestionEditor();
+      document.getElementById("bulkRawPassageInput")?.focus();
+      showToast("⚡ 把新文章、问题列表和答案列表粘贴进黄色框，点「自动生成为新的一套题」即可！");
+    });
+
+    document.getElementById("smartParseAsNewPackBtn")?.addEventListener("click", () => {
+      const pRaw = document.getElementById("bulkRawPassageInput")?.value || "";
+      const qaRaw = document.getElementById("bulkRawQAInput")?.value || "";
+      if (!pRaw.trim() && !qaRaw.trim()) {
+        showToast("先在上方粘贴文章或问题答案列表哦～");
+        return;
+      }
+      const created = smartBuildPackFromPaste(pRaw, qaRaw, packsStore.packs.length + 1);
+      packsStore.packs.push(created);
+      packData = created;
+      packsStore.activePackId = created.id;
+      hostFilterQId = "ALL";
+      savePacksStore();
+      document.getElementById("bulkRawPassageInput").value = "";
+      document.getElementById("bulkRawQAInput").value = "";
+      renderPackTabs();
+      renderQuestionEditor();
+      renderHostPassage();
+      pushPackToCloud();
+      showToast(`🎉 已自动生成【${created.shortLabel}】（共识别 ${created.questions.length} 道题与参考答案）！`);
+    });
+
+    document.getElementById("smartParseOverwriteBtn")?.addEventListener("click", () => {
+      const pRaw = document.getElementById("bulkRawPassageInput")?.value || "";
+      const qaRaw = document.getElementById("bulkRawQAInput")?.value || "";
+      if (!pRaw.trim() && !qaRaw.trim()) {
+        showToast("先在上方粘贴文章或问题答案列表哦～");
+        return;
+      }
+      const curIdx = Math.max(0, packsStore.packs.findIndex(p => p.id === packData.id));
+      const rebuilt = smartBuildPackFromPaste(pRaw, qaRaw, curIdx + 1);
+      rebuilt.id = packData.id;
+      packData = rebuilt;
+      packsStore.packs[curIdx] = rebuilt;
+      hostFilterQId = "ALL";
+      savePacksStore();
+      document.getElementById("bulkRawPassageInput").value = "";
+      document.getElementById("bulkRawQAInput").value = "";
+      renderPackTabs();
+      renderQuestionEditor();
+      renderHostPassage();
+      pushPackToCloud();
+      showToast(`✅ 已用粘贴内容更新当前套题（共 ${rebuilt.questions.length} 道题）！`);
+    });
+
+    document.getElementById("createEmptyPackBtn")?.addEventListener("click", () => {
+      const nextNum = packsStore.packs.length + 1;
+      const blankPack = {
+        id: `pack_${Date.now()}`,
+        shortLabel: `阅读 ${nextNum} · 新阅读`,
+        passageTitle: `阅读理解 · 第 ${nextNum} 篇正文标题`,
+        passageBody: "在这里粘贴本篇阅读正文……",
+        questions: [
+          {
+            id: `q_${Date.now()}_1`,
+            excerpt: "",
+            prompt: "1. 请输入第 1 题问题",
+            reference: "• 在这里输入第 1 题参考答案"
+          }
+        ]
+      };
+      packsStore.packs.push(blankPack);
+      packData = blankPack;
+      savePacksStore();
+      renderPackTabs();
+      renderQuestionEditor();
+      renderHostPassage();
+      pushPackToCloud();
+      showToast(`✨ 已新建【阅读 ${nextNum}】！`);
+    });
+
+    document.getElementById("deleteCurrentPackBtn")?.addEventListener("click", () => {
+      if (packsStore.packs.length <= 1) return;
+      const idx = packsStore.packs.findIndex(p => p.id === packData.id);
+      packsStore.packs.splice(idx, 1);
+      packData = packsStore.packs[Math.max(0, idx - 1)];
+      savePacksStore();
+      renderPackTabs();
+      renderQuestionEditor();
+      renderHostPassage();
+      pushPackToCloud();
+      showToast("🗑️ 已删除该套题");
+    });
+
+    // ==================== 7. 按钮交互事件 ====================
+    function switchViewMode(student) {
+      isStudentMode = student;
+      const hostView = document.getElementById("hostView");
+      const studentView = document.getElementById("studentView");
+      const hostBtn = document.getElementById("modeHostBtn");
+      const stuBtn = document.getElementById("modeStudentBtn");
+      const roleBar = document.getElementById("roleSwitchBar");
+      const dlBtn = document.getElementById("downloadGithubHtmlBtn");
+      const editBtn = document.getElementById("toggleEditorBtn");
+
+      if (student) {
+        hostView.classList.add("hidden");
+        studentView.classList.remove("hidden");
+        stuBtn.className = "px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-indigo-600 shadow-xs transition cursor-pointer";
+        hostBtn.className = "px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition cursor-pointer";
+        if (joinRoomParam) {
+          roleBar?.classList.add("hidden");
+          dlBtn?.classList.add("hidden");
+          editBtn?.classList.add("hidden");
+        }
+        renderStudentView();
+      } else {
+        studentView.classList.add("hidden");
+        hostView.classList.remove("hidden");
+        hostBtn.className = "px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-indigo-600 shadow-xs transition cursor-pointer";
+        stuBtn.className = "px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition cursor-pointer";
+      }
+    }
+
+    document.getElementById("modeHostBtn").addEventListener("click", () => switchViewMode(false));
+    document.getElementById("modeStudentBtn").addEventListener("click", () => switchViewMode(true));
+
+    function setHostAnswerKeyVisible(visible) {
+      const panel = document.getElementById("hostAnswerKeyPanel");
+      const btn = document.getElementById("toggleHostAnswersBtn");
+      if (!panel || !btn) return;
+      if (visible) {
+        panel.classList.remove("hidden");
+        btn.textContent = "🙈 收起题目与参考答案";
+      } else {
+        panel.classList.add("hidden");
+        btn.textContent = "👁️ 展开题目与参考答案（讲评用）";
+      }
+    }
+
+    document.getElementById("toggleHostAnswersBtn").addEventListener("click", () => {
+      const panel = document.getElementById("hostAnswerKeyPanel");
+      setHostAnswerKeyVisible(panel.classList.contains("hidden"));
+    });
+
+    document.getElementById("hideHostAnswersBtn").addEventListener("click", () => {
+      setHostAnswerKeyVisible(false);
+    });
+
+    document.getElementById("downloadGithubHtmlBtn").addEventListener("click", () => {
+      savePacksStore();
+      const qrBox = document.getElementById("qrcodeContainer");
+      const savedQrHtml = qrBox ? qrBox.innerHTML : "";
+      if (qrBox) qrBox.innerHTML = "";
+      let fullHtml = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
+      // 把所有套题一并固化进下载的 index.html，传上 GitHub 后手机和电脑默认自带全部套题
+      fullHtml = fullHtml.replace(
+        /const EMBEDDED_PACKS_STORE = [\s\S]*?;/,
+        `const EMBEDDED_PACKS_STORE = ${JSON.stringify(packsStore)};`
+      );
+      if (qrBox) qrBox.innerHTML = savedQrHtml;
+
+      const blob = new Blob([fullHtml], { type: "text/html;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "index.html";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast(`📦 已下载包含全部 ${packsStore.packs.length} 套阅读题的纯净版 index.html！`);
+    });
+
+    document.getElementById("fontDownBtn").addEventListener("click", () => {
+      hostFontScale = Math.max(0, hostFontScale - 1);
+      renderHostPassage();
+    });
+
+    document.getElementById("fontUpBtn").addEventListener("click", () => {
+      hostFontScale = Math.min(2, hostFontScale + 1);
+      renderHostPassage();
+    });
+
+    document.getElementById("blurNamesToggle").addEventListener("change", renderAnswersWall);
+
+    document.getElementById("clearAnswersBtn").addEventListener("click", () => {
+      lastClearedTimestamp = Date.now();
+      allSubmissions = [];
+      renderAnswersWall();
+      showToast("已清空上墙回答");
+    });
+
+    document.getElementById("refreshCloudBtn").addEventListener("click", () => {
+      fetchCloudMessages(false);
+    });
+
+    document.getElementById("testCloudPingBtn").addEventListener("click", async () => {
+      const now = new Date();
+      const testEntry = {
+        id: `test_${Date.now()}`,
+        questionId: "q1",
+        questionNum: "第 1 题",
+        name: "测试小助手",
+        text: "🎉 云端双通道回传测试成功！手机扫码提交的内容会像这样实时上墙～",
+        time: `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`,
+        createdAt: Date.now()
+      };
+      showToast("⏳ 正在通过云端中继发送测试卡片...");
+      await pushAnswerToCloud(testEntry);
+      setTimeout(() => fetchCloudMessages(false), 600);
+    });
+
+    document.getElementById("copyJoinLinkBtn").addEventListener("click", () => {
+      const url = getStudentJoinUrl();
+      const ta = document.createElement("textarea");
+      ta.value = url;
+      ta.style.position = "fixed";
+      ta.style.left = "-9999px";
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand("copy"); } catch (e) {}
+      ta.remove();
+      showToast("📋 已复制学生端加入链接！");
+    });
+
+    document.getElementById("toggleEditorBtn").addEventListener("click", () => {
+      const panel = document.getElementById("questionEditorPanel");
+      panel.classList.toggle("hidden");
+      if (!panel.classList.contains("hidden")) renderQuestionEditor();
+    });
+
+    document.getElementById("closeEditorBtn").addEventListener("click", () => {
+      document.getElementById("questionEditorPanel").classList.add("hidden");
+      pushPackToCloud();
+    });
+
+    document.getElementById("addQuestionBtn").addEventListener("click", () => {
+      packData.questions.push({
+        id: `q_${Date.now()}`,
+        excerpt: "",
+        prompt: `${packData.questions.length + 1}. 请输入新的阅读思考问题`,
+        reference: "• 在这里写下学生提交后立刻看到的参考答案与原文依据..."
+      });
+      savePacksStore();
+      renderQuestionEditor();
+      renderHostPassage();
+    });
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
+    }
+
+    function escapeAttr(str) {
+      return escapeHtml(str).replace(/"/g, "&quot;");
+    }
+
+    window.addEventListener("load", () => {
+      renderPackTabs();
+      renderQRCode();
+      renderHostPassage();
+      initRealtimeRoom();
+      if (isStudentMode) {
+        switchViewMode(true);
+      } else {
+        pushPackToCloud();
+      }
+    });
+  </script>
+</body>
+</html>
